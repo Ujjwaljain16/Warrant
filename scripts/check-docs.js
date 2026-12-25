@@ -42,6 +42,12 @@ function mustPair(rel, count, rate, why) {
   if (!re.test(read(rel))) problems.push(`${rel}: expected ${count} and ${rate} stated together (${why})`);
 }
 
+// An interval written "a to b" or "a–b".
+function mustInterval(rel, lo, hi, why) {
+  const text = read(rel);
+  if (!text.includes(`${lo} to ${hi}`) && !text.includes(`${lo}–${hi}`)) problems.push(`${rel}: expected "${lo} to ${hi}" (${why})`);
+}
+
 const sim = read('results/final/REPORT.md');
 function simCell(profile, policy) {
   const line = sim.split('\n').find((l) => l.startsWith(`| ${profile} | ${policy} |`));
@@ -84,32 +90,31 @@ if (!trust || !visible || !gate || !claims) {
   const cols = claims.split('|').map((s) => s.trim());
   const wrong = cols[5].match(/^([\d.]+%) \[([\d.]+%), ([\d.]+%)\] \((\d+)\/(\d+)\)/);
   for (const doc of ['README.md', 'docs/AGENT_RESULTS.md']) {
-    if (!new RegExp(`${trust.n} of ${trust.d}|all ${trust.d}`).test(read(doc))) problems.push(`${doc}: expected "${trust.n} of ${trust.d}" or "all ${trust.d}" (trust-the-claim accepted)`);
+    if (!new RegExp(`\\b${trust.n} (of|/) ${trust.d}\\b|\\ball ${trust.d}\\b`).test(read(doc))) problems.push(`${doc}: expected "${trust.n} of ${trust.d}" or "all ${trust.d}" (trust-the-claim accepted)`);
     mustPair(doc, visible.n, visible.rate, 'visible tests accepted');
     mustPair(doc, gate.n, gate.rate, 'gate accepted');
     mustContain(doc, trust.d, 'wrong claims');
-    mustContain(doc, `${gate.lo} to ${gate.hi}`, 'gate interval');
+    mustInterval(doc, gate.lo, gate.hi, 'gate interval');
     if (wrong) {
       mustContain(doc, wrong[1], 'wrong-claim rate');
-      mustContain(doc, `${wrong[2]} to ${wrong[3]}`, 'wrong-claim interval');
+      mustInterval(doc, wrong[2], wrong[3], 'wrong-claim interval');
     }
   }
   if (wrong) {
-    mustContain('README.md', `${wrong[4]} of those claims`, 'wrong claims given claims of done');
-    mustContain('README.md', `The agents claimed "done" ${cols[3]} times`, 'claims of done');
+    mustContain('README.md', `${wrong[4]} of ${cols[3]} completion claims were incorrect`, 'wrong claims given claims of done');
+    mustContain('README.md', `| Completion claims | ${cols[3]} |`, 'claims of done');
   }
 }
 
-// The directly-served partial arm quoted next to the headline.
+// The directly-served partial arm: the README gives the counts, the results page also gives the rate and interval.
 const full = read('results/agent-claims/final/REPORT.md');
 const flash = full.split('\n').find((l) => l.startsWith('| gemini-3.5-flash-lite |'));
 const fm = flash && flash.split('|')[5].trim().match(/^([\d.]+%) \[([\d.]+%), ([\d.]+%)\] \((\d+)\/(\d+)\)/);
 if (!fm) problems.push('results/agent-claims/final/REPORT.md: could not parse the gemini-3.5-flash-lite row');
 else {
-  for (const doc of ['README.md', 'docs/AGENT_RESULTS.md']) {
-    mustPair(doc, fm[4], fm[1], 'flash-lite wrong claims and rate');
-    mustContain(doc, `${fm[2]} to ${fm[3]}`, 'flash-lite interval');
-  }
+  mustContain('README.md', `| Direct Gemini, partial run | ${fm[4]} / ${fm[5]} |`, 'flash-lite wrong claims');
+  mustPair('docs/AGENT_RESULTS.md', fm[4], fm[1], 'flash-lite wrong claims and rate');
+  mustInterval('docs/AGENT_RESULTS.md', fm[2], fm[3], 'flash-lite interval');
 }
 
 // 3. Task counts equal the task directories.
@@ -118,7 +123,7 @@ const nDev = taskDirs('bench/agent-claims/tasks/dev').length;
 const nFinal = taskDirs('bench/agent-claims/tasks/final').length;
 const nToy = taskDirs('bench/agent-claims/toy').length;
 const nAll = nDev + nFinal + nToy;
-mustContain('README.md', `${nAll} tasks`, `${nDev} dev + ${nFinal} final + ${nToy} toy task directories`);
+mustContain('README.md', `${nAll} programming tasks`, `${nDev} dev + ${nFinal} final + ${nToy} toy task directories`);
 mustContain('README.md', `${nFinal} held-out tasks`, 'held-out task directories');
 mustContain('docs/OVERVIEW.md', `${nFinal} held-out tasks`, 'held-out task directories');
 mustContain('docs/FINAL_AUDIT.md', `${nAll} original tasks`, 'task directories');
