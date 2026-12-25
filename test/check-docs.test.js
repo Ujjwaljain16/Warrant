@@ -34,7 +34,14 @@ test('documentation: the check fails on a changed headline number, a broken link
     assert.equal(run(root).status, 0, 'the unmodified copy must pass, or the mutations below prove nothing');
 
     const cases = [
-      ['a changed headline number', original.replace('3.9% (3 of 77)', '4.9% (3 of 77)'), /gate accepted/],
+      ['a changed headline number', original.replace('**3 / 77** | **3.9%**', '**3 / 77** | **4.9%**'), /gate accepted/],
+      ['a changed trust-the-claim count', original.replace('77 / 77', '76 / 77'), /trust-the-claim accepted/],
+      ['a changed count of wrong claims', original.replace('77 of 136 completion claims', '67 of 136 completion claims'), /wrong claims given claims of done/],
+      ['a changed count of claims', original.replace('| Completion claims | 136 |', '| Completion claims | 126 |'), /claims of done/],
+      ['a changed wrong-claim interval', original.replace('44.3%–68.1%', '44.3%–58.1%'), /wrong-claim interval/],
+      ['a changed gate interval', original.replace('0.0%–10.1%', '0.0%–9.1%'), /gate interval/],
+      ['a changed direct Gemini count', original.replace('2 / 36', '1 / 36'), /flash-lite wrong claims/],
+      ['a changed task count', original.replace('43 programming tasks', '42 programming tasks'), /toy task directories/],
       ['a broken link', `${original}\n[x](docs/does-not-exist.md)\n`, /broken link/],
       ['a contradictory phrase', `${original}\nThere is no model-provider abstraction.\n`, /stale or contradictory phrase/],
     ];
